@@ -2,10 +2,6 @@
 
 Reworks text and equipment sensors to use multiple threads to reduce the time taken per frame.
 
-> [!CAUTION]
-> This mod relies on a feature not currently in stable releases.
-> As a result, this requires the latest bleeding-edge build.
-
 Fully configurable in the config menu to change how much the HUD updates:
 - Sensor tick rate (hz) -> How many times the HUD runs the sensor update poll
 - Packet count -> How many batches the sensors should be split into, with one batch processed per update poll.

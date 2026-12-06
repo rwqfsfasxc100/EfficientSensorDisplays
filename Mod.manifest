@@ -10,7 +10,7 @@ author="__hev"
 
 version_major=1
 version_minor=0
-version_bugfix=0
+version_bugfix=1
 
 [links]
 
@@ -69,4 +69,5 @@ dependancy_mod_ids=[ {
 "mod_id": "hev.LIBRARY"
 } ]
 manifest_url="https://raw.githubusercontent.com/rwqfsfasxc100/EfficientSensorDisplays/refs/heads/main/Mod.manifest"
+changelog_path="changelog.txt"
 minimum_game_version=PoolIntArray( 1, 93, 1 )

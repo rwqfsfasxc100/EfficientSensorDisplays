@@ -9,8 +9,8 @@ author="__hev"
 [version]
 
 version_major=1
-version_minor=0
-version_bugfix=1
+version_minor=1
+version_bugfix=0
 
 [links]
 
@@ -65,7 +65,7 @@ FASTSENSORS_CONFIG_SECT_GENERAL={
 
 manifest_version=2.3
 dependancy_mod_ids=[ {
-"minimum_version": [ 1, 18, 4 ],
+"minimum_version": [ 1, 18, 22 ],
 "mod_id": "hev.LIBRARY"
 } ]
 manifest_url="https://raw.githubusercontent.com/rwqfsfasxc100/EfficientSensorDisplays/refs/heads/main/Mod.manifest"

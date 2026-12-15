@@ -85,8 +85,8 @@ func register_sensor_display(data : Dictionary):
 	})
 	Tool.deferCallInPhysics(self, "recalculate_sensor_packets", Array(), true)
 
-func register_equipment_display(data:Dictionary):
-	var sensor : String = data.get("sensor","")
+func register_equipment_display(data : Dictionary):
+	var sensor : String = data.get("sensor", "")
 	if not sensor in registered_equipment:
 		equipment_store[sensor] = Array()
 		equipment_cache[sensor] = sensor.hash()
@@ -179,9 +179,9 @@ func poll_sensors(delta : float):
 		show_boot = bootProgress > 0 and bootProgress < bootTime and ship.isPlayerControlled()
 		poll_delta = delta
 		if sensor_packets:
-			pointers.Threading.__run_multiple_async_operations(sensor_packets[sensor_packet_index])
+			pointers.Threading.__run_multiple_async_operations(sensor_packets[sensor_packet_index].duplicate(true))
 		if equipment_packets:
-			pointers.Threading.__request_multiple_threads(equipment_packets[equipment_packet_index])
+			pointers.Threading.__request_multiple_threads(equipment_packets[equipment_packet_index].duplicate(true))
 		Tool.release(ship)
 		sensor_packet_index += 1
 		if sensor_packet_index > sensor_packet_wrap:
@@ -202,8 +202,8 @@ func bootRaw(s : String, v : Dictionary = Dictionary()):
 func call_sensor(sensor : String, store : Array, cache : Array):
 	var vis : Array = Array()
 	for i in store:
-		var box = i[0]
-		if (box.enabled and box.is_visible_in_tree()) or box.alwaysUpdate:
+		var box : CanvasItem = i[0]
+		if ((not "enabled" in box or box.enabled) and box.is_visible_in_tree()) or box.alwaysUpdate:
 			vis.append(i)
 	if vis:
 		var readout = null
@@ -215,22 +215,24 @@ func call_sensor(sensor : String, store : Array, cache : Array):
 		else:
 			readout = ship.sensorGet(sensor)
 		if readout != null:
-			readout *= getErrorFromRaw(short,getRawError((cache[0]), flicker))
+			readout *= getErrorFromRaw(short, getRawError((cache[0]), flicker))
 			if show_boot:
 				bootRaw("Sensor %X SUCCESS: {v}" % cache[1], {"v" : "%.2f" % readout})
 		elif only_valid:return
 		for entry in vis:
 			if show_boot and readout != null and pow(randf(), 4.0) > lag:
 				bootRaw(entry[1],{"v" : "%.3f" % readout})
-			entry[0].display_sensor(readout,poll_delta)
+			var box : CanvasItem = entry[0]
+			if is_instance_valid(box) and not box.is_queued_for_deletion():
+				box.display_sensor(readout,poll_delta)
 
 func call_equipment(sensor : String, store : Array):
 	var sys = getSystem(sensor)
 	if sys:
 		var vis : Array = Array()
 		for i in store:
-			var box : Node = i[0]
-			if (box.is_visible_in_tree()):
+			var box : CanvasItem = i[0]
+			if (is_instance_valid(box) and not box.is_queued_for_deletion() and box.is_visible_in_tree()):
 				var power : float = sys.power
 				var status : float = sys.status
 				if show_boot:

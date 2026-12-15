@@ -34,16 +34,20 @@ extends "res://hud/circularReadout.gd"
 func _ready():
 	if not reader.has_method("register_sensor_display"):
 		return
-	yield(self, "setup")
-	disconnect("visibility_changed", self, "_onVisibityChanged")
-	set_process(false)
-	set_physics_process(false)
+	
+	unbind_vis()
 	
 	reader.register_sensor_display({
 		"sensor":sensor,
 		"node":self,
 		"booter_format":"register graphical display %X for sensor %X: {v}" % [name.hash(), sensor.hash()],
 	})
+
+func unbind_vis():
+	yield(self, "setup")
+	disconnect("visibility_changed", self, "_visibilityChanged")
+	set_process(false)
+	set_physics_process(false)
 
 func display_sensor(readout, delta : float):
 	if flash > 0:
@@ -79,7 +83,7 @@ func display_sensor(readout, delta : float):
 	value = abs(readout) if absolute else readout
 
 signal setup
-func _onVisibityChanged():
-	._onVisibityChanged()
+func _visibilityChanged():
+	._visibilityChanged()
 	emit_signal("setup")
 

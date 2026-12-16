@@ -49,33 +49,35 @@ func unbind_vis():
 	set_process(false)
 	set_physics_process(false)
 
+var display_mutex : Mutex = Mutex.new()
 func display_sensor(readout, delta : float):
+	display_mutex.lock()
 	if readout == null:
 		text = empty
 		self_modulate = errColor
-		return
-	
-	text = format % (readout * conversion + conversionOffset)
-	if flash > 0:
-		flash -= delta
-	var color : Color = okColor
-	if readout < minWarn or readout > maxWarn:
-		color = warnColor
-	if readout < minErr or readout > maxErr:
-		color = errColor
-		if not erred:
-			flash = flashTime
-		erred = true
 	else:
-		erred = false
-		flash = 0
-	if flash > 0:
-		flashOnOff = not flashOnOff
-		if flashOnOff:
-			color.a = flashAlpha
+		text = format % (readout * conversion + conversionOffset)
+		if flash > 0:
+			flash -= delta
+		var color : Color = okColor
+		if readout < minWarn or readout > maxWarn:
+			color = warnColor
+		if readout < minErr or readout > maxErr:
+			color = errColor
+			if not erred:
+				flash = flashTime
+			erred = true
 		else:
-			color.a *= flashBrightness
-	self_modulate = color
+			erred = false
+			flash = 0
+		if flash > 0:
+			flashOnOff = not flashOnOff
+			if flashOnOff:
+				color.a = flashAlpha
+			else:
+				color.a *= flashBrightness
+		self_modulate = color
+	display_mutex.unlock()
 
 signal setup
 func _onVisibityChanged():

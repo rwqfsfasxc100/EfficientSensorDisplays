@@ -73,7 +73,7 @@ func register_sensor_display(data : Dictionary):
 	var sensor : String = data.get("sensor", "")
 	if not sensor in registered_sensors:
 		sensor_store[sensor] = Array()
-		sensor_cache[sensor] = [float(hash(sensor)) + 1.0, sensor.hash()]
+		sensor_cache[sensor] = [float(hash(sensor)) + 1.0, sensor.hash(), 0.0, false]
 		registered_sensors.append(sensor)
 	var arr : Array = get_data_array(data)
 	if arr:
@@ -109,8 +109,6 @@ func _process(delta : float):
 	if sensor_ctr > sensor_resolution:
 		sensor_ctr = 0
 		poll_sensors(delta)
-
-const DATA_COUNT = 2
 
 func get_data_array(dict : Dictionary) -> Array:
 	var node : Node = dict.get("node", null)
@@ -179,9 +177,9 @@ func poll_sensors(delta : float):
 		show_boot = bootProgress > 0 and bootProgress < bootTime and ship.isPlayerControlled()
 		poll_delta = delta
 		if sensor_packets:
-			pointers.Threading.__run_multiple_async_operations(sensor_packets[sensor_packet_index].duplicate(true))
+			pointers.Threading.__run_multiple_async_operations(sensor_packets[sensor_packet_index])
 		if equipment_packets:
-			pointers.Threading.__request_multiple_threads(equipment_packets[equipment_packet_index].duplicate(true))
+			pointers.Threading.__request_multiple_threads(equipment_packets[equipment_packet_index])
 		Tool.release(ship)
 		sensor_packet_index += 1
 		if sensor_packet_index > sensor_packet_wrap:
@@ -197,7 +195,12 @@ func recalculate_flicker():
 	flicker = (1.0 if Settings.cfg.display.reduceFlicker else 600.0)
 
 func bootRaw(s : String, v : Dictionary = Dictionary()):
-	emit_signal("bootMsg", s, v)
+	call_deferred("emit_signal","bootMsg", s, v)
+
+var sensorGetMutex : Mutex = Mutex.new()
+var updateWarningLevelMutex : Mutex = Mutex.new()
+
+const regular_frame_interval = 1.0 / 15.0
 
 func call_sensor(sensor : String, store : Array, cache : Array):
 	var vis : Array = Array()
@@ -207,13 +210,27 @@ func call_sensor(sensor : String, store : Array, cache : Array):
 			vis.append(i)
 	if vis:
 		var readout = null
+		var runErr : bool = cache[3]
+		if cache[2] > 0.0:
+			cache[2] -= poll_delta
+		elif (0.5 * (sin(getRawError((cache[0]), flicker)) + 1.0)) < failRate:
+			runErr = true
+			if only_valid:
+				cache[2] = regular_frame_interval * 10.0
+			else:
+				cache[2] = regular_frame_interval
+		else:
+			runErr = false
+		cache[3] = runErr
 		if show_boot:
-			if (0.5 * (sin(getRawError((cache[0]), flicker)) + 1.0)) < failRate:
+			if runErr:
 				bootRaw("Sensor %X ERROR" % cache[1])
 			elif bootProgress + randFluc * randf() < bootTime:
 				bootRaw("Sensor %X FAILED" % cache[1])
-		else:
+		elif not runErr:
+			sensorGetMutex.lock()
 			readout = ship.sensorGet(sensor)
+			sensorGetMutex.unlock()
 		if readout != null:
 			readout *= getErrorFromRaw(short, getRawError((cache[0]), flicker))
 			if show_boot:
@@ -221,13 +238,18 @@ func call_sensor(sensor : String, store : Array, cache : Array):
 		elif only_valid:return
 		for entry in vis:
 			if show_boot and readout != null and pow(randf(), 4.0) > lag:
-				bootRaw(entry[1],{"v" : "%.3f" % readout})
-			var box : CanvasItem = entry[0]
-			if is_instance_valid(box) and not box.is_queued_for_deletion():
-				box.display_sensor(readout,poll_delta)
+				bootRaw(entry[1], {"v" : "%.3f" % readout})
+			else:
+				var box : CanvasItem = entry[0]
+				if is_instance_valid(box) and not box.is_queued_for_deletion():
+					box.display_sensor(readout, poll_delta)
+
+var equipmentGetMutex : Mutex = Mutex.new()
 
 func call_equipment(sensor : String, store : Array):
+	equipmentGetMutex.lock()
 	var sys = getSystem(sensor)
+	equipmentGetMutex.unlock()
 	if sys:
 		var vis : Array = Array()
 		for i in store:
@@ -237,4 +259,5 @@ func call_equipment(sensor : String, store : Array):
 				var status : float = sys.status
 				if show_boot:
 					bootRaw(i[1], {"s" : status, "p" : "%.2f" % power})
-				box.display_sensor(sys.enabled, power, status)
+				else:
+					box.display_sensor(sys.enabled, power, status)

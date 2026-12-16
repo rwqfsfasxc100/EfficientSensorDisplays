@@ -50,7 +50,9 @@ func unbind_vis():
 	set_process(false)
 	set_physics_process(false)
 
+var display_mutex : Mutex = Mutex.new()
 func display_sensor(enabled : bool, readout : float, status : float):
+	display_mutex.lock()
 	if enabled:
 		var color : Color = colorOk
 		if status <= warnLevel:
@@ -60,6 +62,7 @@ func display_sensor(enabled : bool, readout : float, status : float):
 		self_modulate = Color(1, 1, 1, clamp(readout, 0.1, 1)) * color
 	else:
 		self_modulate = colorOff
+	display_mutex.unlock()
 
 signal setup
 func _visibilityChanged():
